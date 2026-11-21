@@ -5996,7 +5996,7 @@ function toggleJournalPeriodRow(childId) {
 // не сохраняется — учитель видит цифру и сам решает, что поставить.
 // Модификаторы (+/-) не учитываем — усреднять базовую цифру честнее, чем
 // изобретать произвольный вес для "4+".
-let journalAvgByChild = {}; // {childId: "4.3"}
+let journalAvgByChild = {}; // {childId: "4,33"}
 
 async function openJournalPeriodGrades() {
   journalPeriodExpandedChild = null;
@@ -6053,7 +6053,7 @@ async function loadJournalAvg() {
       (byChild[g.child_id] = byChild[g.child_id] || []).push(base);
     });
     Object.entries(byChild).forEach(([childId, values]) => {
-      journalAvgByChild[childId] = (values.reduce((a, b) => a + b, 0) / values.length).toFixed(1);
+      journalAvgByChild[childId] = (values.reduce((a, b) => a + b, 0) / values.length).toFixed(2).replace(".", ",");
     });
   } catch(e) {
     console.error("loadJournalAvg error:", e);
