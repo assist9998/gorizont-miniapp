@@ -4843,12 +4843,25 @@ const SCHOOL_HOLIDAYS = [
   [dmyToDate("30.12.2026"), dmyToDate("10.01.2027")],
   [dmyToDate("08.03.2027"), dmyToDate("14.03.2027")],
 ];
+// Свои каникулы у города (заменяют общий список целиком). Дананг 2026-11-22,
+// просьба Алины: форс-мажор, осенние каникулы 16–20.11 вместо 23–27.11.
+// Нячанг остаётся на общем графике.
+const SCHOOL_HOLIDAYS_BY_CITY = {
+  "Дананг": [
+    [dmyToDate("16.11.2026"), dmyToDate("22.11.2026")],
+    [dmyToDate("30.12.2026"), dmyToDate("10.01.2027")],
+    [dmyToDate("08.03.2027"), dmyToDate("14.03.2027")],
+  ],
+};
+function schoolHolidays() {
+  return SCHOOL_HOLIDAYS_BY_CITY[activeJournalCity] || SCHOOL_HOLIDAYS;
+}
 
 function isSchoolWeek(weekOffset) {
   const mon = journalWeekMonday(weekOffset);
   const fri = new Date(mon); fri.setDate(fri.getDate() + 4);
   if(fri < SCHOOL_YEAR_START || mon > SCHOOL_YEAR_END) return false;
-  return !SCHOOL_HOLIDAYS.some(([from, to]) => mon <= to && fri >= from);
+  return !schoolHolidays().some(([from, to]) => mon <= to && fri >= from);
 }
 
 // Следующая (в направлении direction: -1 назад/+1 вперёд) неделя, где есть
@@ -5980,6 +5993,18 @@ const JOURNAL_QUARTER_RANGES = {
   "3 триместр": { from: "15.03.2027", to: "25.05.2027" },
   "Год": { from: "01.09.2026", to: "25.05.2027" },
 };
+// Город со своими каникулами — свои границы триместров (Дананг: каникулы
+// 16–22.11, см. SCHOOL_HOLIDAYS_BY_CITY). Не указанные периоды — общие.
+const JOURNAL_QUARTER_RANGES_BY_CITY = {
+  "Дананг": {
+    "1 триместр": { from: "01.09.2026", to: "15.11.2026" },
+    "2 триместр": { from: "23.11.2026", to: "07.03.2027" },
+  },
+};
+function journalQuarterRange(period) {
+  const own = JOURNAL_QUARTER_RANGES_BY_CITY[activeJournalCity];
+  return (own && own[period]) || JOURNAL_QUARTER_RANGES[period];
+}
 let journalPeriod = JOURNAL_PERIODS[0];
 let journalPeriodGrades = [];
 let journalPeriodExpandedChild = null; // id ребёнка, у которого сейчас раскрыт ряд оценок 2-3-4-5
@@ -6034,7 +6059,7 @@ async function loadJournalPeriodGrades() {
 }
 
 async function loadJournalAvg() {
-  const range = JOURNAL_QUARTER_RANGES[journalPeriod];
+  const range = journalQuarterRange(journalPeriod);
   journalAvgByChild = {};
   if(!range) { renderJournalPeriodModal(); return; }
   try {
@@ -6069,7 +6094,7 @@ function renderJournalPeriodModal() {
     `<button class="filter-btn${p === journalPeriod ? " active" : ""}" onclick="switchJournalPeriod('${p}')">${p}</button>`
   ).join("") + '</div>';
 
-  const range = JOURNAL_QUARTER_RANGES[journalPeriod];
+  const range = journalQuarterRange(journalPeriod);
   const avgNav = range
     ? `<div style="text-align:center;font-size:12px;color:var(--text2);margin-bottom:12px">Средний балл · ${formatShortDate(range.from)} — ${formatShortDate(range.to)}</div>`
     : "";
@@ -6123,7 +6148,7 @@ function renderJournalPeriodModal() {
 // (см. handle_get_journal_grade_sheet). Тот же паттерн скачивания, что
 // и у downloadReportCard — файл, не JSON, нужны authHeaders.
 async function downloadJournalGradeSheet() {
-  const range = JOURNAL_QUARTER_RANGES[journalPeriod];
+  const range = journalQuarterRange(journalPeriod);
   if(!range) { showToast("Для этого периода нет диапазона дат", true); return; }
   const url = API_URL + "/journal/grade-sheet?city=" + encodeURIComponent(activeJournalCity) +
     "&class=" + encodeURIComponent(activeJournalClass) + "&subject_id=" + journalGradesSubjectId +
