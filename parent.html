@@ -312,6 +312,17 @@ async function renderChildSchool() {
       schedule = data.ok ? data.schedule : [];
     } catch(e) { console.error("schedule error:", e); }
 
+    // Уроки по датам с учётом замен и перестановок (2026-11-30) — день
+    // рисуется по ним, а не по текущему недельному расписанию (иначе после
+    // перестановки уроков прошлые дни показывали не тот предмет и прятали
+    // оценки). Не ответил — null, день рисуется по-старому.
+    let lessonsByDate = null;
+    try {
+      const resp = await fetch(withToken(API_URL + "/parent/lessons?child_id=" + activeChild.id + diaryLessonsRange()), {headers: authHeaders()});
+      const data = await resp.json();
+      lessonsByDate = data.ok ? data.lessons : null;
+    } catch(e) { console.error("lessons error:", e); }
+
     const feedByDate = {};
     await Promise.all(subjects.map(async s => {
       try {
@@ -327,7 +338,7 @@ async function renderChildSchool() {
       } catch(e) { console.error("subject-feed error:", e); }
     }));
 
-    schoolCache = {subjects, schedule, feedByDate};
+    schoolCache = {subjects, schedule, feedByDate, lessonsByDate};
   }
 
   if(!schoolCache.subjects.length) {
@@ -339,6 +350,14 @@ async function renderChildSchool() {
     schoolCalView = {year: n.getFullYear(), month: n.getMonth()};
   }
   renderSchoolCalendar();
+}
+
+// Учебный год для запроса уроков дневника по датам (/parent/lessons) —
+// с 1 августа по 31 июля, сервер принимает диапазон до 400 дней.
+function diaryLessonsRange() {
+  const n = new Date();
+  const y = n.getMonth() >= 7 ? n.getFullYear() : n.getFullYear() - 1;
+  return "&date_from=01.08." + y + "&date_to=31.07." + (y + 1);
 }
 
 function prevSchoolMonth() { schoolCalView.month === 0 ? (schoolCalView.year--, schoolCalView.month = 11) : schoolCalView.month--; renderSchoolCalendar(); }
@@ -414,9 +433,9 @@ function schoolDayDetailHtml(dateStr) {
   const d = dmyToDate(dateStr);
   const jsDow = d.getDay();
   const isoDow = jsDow === 0 ? 7 : jsDow;
-  const lessons = schoolCache.schedule
-    .filter(e => e.weekday === isoDow && !e.is_break)
-    .slice()
+  const lessons = (schoolCache.lessonsByDate
+      ? (schoolCache.lessonsByDate[dateStr] || []).slice()
+      : schoolCache.schedule.filter(e => e.weekday === isoDow && !e.is_break).slice())
     .sort((a, b) => (a.time_start || "").localeCompare(b.time_start || ""));
 
   const feedBySubject = {};

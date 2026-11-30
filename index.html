@@ -3491,7 +3491,7 @@ async function openChildDiary(childId) {
     const n = new Date();
     _diaryState = {
       childId, token: data.token,
-      subjects: [], schedule: [], feedByDate: {},
+      subjects: [], schedule: [], feedByDate: {}, lessonsByDate: null,
       calView: {year: n.getFullYear(), month: n.getMonth()},
       selectedDate: null,
     };
@@ -3518,6 +3518,16 @@ async function loadDiaryData() {
     const data = await resp.json();
     s.schedule = data.ok ? data.schedule : [];
   } catch(e) { console.error("diary schedule error:", e); }
+  // Уроки по датам с учётом замен и перестановок (2026-11-30) — день
+  // рисуется по ним, а не по текущему недельному расписанию (иначе после
+  // перестановки уроков прошлые дни показывали не тот предмет и прятали
+  // оценки, жалоба Дананг 5 класс). Не ответил — lessonsByDate остаётся
+  // null, и день рисуется по-старому, по недельному расписанию.
+  try {
+    const resp = await fetch(diaryUrl("/parent/lessons?child_id=" + s.childId + diaryLessonsRange()), {headers: authHeaders()});
+    const data = await resp.json();
+    s.lessonsByDate = data.ok ? data.lessons : null;
+  } catch(e) { console.error("diary lessons error:", e); s.lessonsByDate = null; }
   await Promise.all(s.subjects.map(async sub => {
     try {
       const resp = await fetch(diaryUrl("/parent/subject-feed?child_id=" + s.childId + "&subject_id=" + sub.id), {headers: authHeaders()});
@@ -3528,6 +3538,14 @@ async function loadDiaryData() {
       });
     } catch(e) { console.error("diary subject-feed error:", e); }
   }));
+}
+
+// Учебный год для запроса уроков дневника по датам (/parent/lessons) —
+// с 1 августа по 31 июля, сервер принимает диапазон до 400 дней.
+function diaryLessonsRange() {
+  const n = new Date();
+  const y = n.getMonth() >= 7 ? n.getFullYear() : n.getFullYear() - 1;
+  return "&date_from=01.08." + y + "&date_to=31.07." + (y + 1);
 }
 
 function diaryBack() { openModal(_diaryState.childId); }
@@ -3601,7 +3619,9 @@ function diaryDayDetailHtml(dateStr) {
   const d = dmyToDate(dateStr);
   const jsDow = d.getDay();
   const isoDow = jsDow === 0 ? 7 : jsDow;
-  const lessons = s.schedule.filter(e => e.weekday === isoDow).slice()
+  const lessons = (s.lessonsByDate
+      ? (s.lessonsByDate[dateStr] || []).slice()
+      : s.schedule.filter(e => e.weekday === isoDow).slice())
     .sort((a, b) => (a.time_start || "").localeCompare(b.time_start || ""));
 
   const feedBySubject = {};
