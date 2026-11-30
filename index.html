@@ -5114,10 +5114,17 @@ async function addJournalSubject() {
 async function deleteJournalSubject(id) {
   const s = journalSubjects.find(x => x.id === id);
   const name = s ? s.name : "предмет";
-  if(!confirm("Удалить «" + name + "»? Все оценки, темы уроков и домашние задания по этому предмету останутся в базе, но пропадут из журнала. Отменить нельзя.")) return;
+  // Сервер (2026-11-30) не удаляет предмет, по которому уже есть оценки,
+  // темы, ДЗ или посещаемость: удаление стёрло бы их каскадом (старый текст
+  // здесь обещал, что они "останутся в базе" — это было неправдой).
+  if(!confirm("Удалить предмет «" + name + "»? Удалить можно только предмет, по которому ещё ничего не внесено.")) return;
   try {
     const resp = await fetch(API_URL + "/journal/subjects?id=" + id, {method: "DELETE", headers: authHeaders()});
     const d = await resp.json();
+    if(d.error === "has_data") {
+      alert("По предмету «" + name + "» уже есть оценки, темы или посещаемость — удалить нельзя, иначе они сотрутся. Предмет можно переименовать или убрать из расписания.");
+      return;
+    }
     if(!d.ok) throw new Error(d.error);
     await loadJournalClassData();
   } catch(e) {
