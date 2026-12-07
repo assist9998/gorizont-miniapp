@@ -4969,7 +4969,10 @@ function journalLessonCardsHtml(schedule, selectedDay, editable, weekOffset) {
     // Оба хранятся в одной строке (teacher_staff_id=NULL) — на ЗП эффект
     // одинаковый (никому не засчитано), разница только смысловая/визуальная.
     const sub = journalSubstitutions[e.id];
-    const teacherLabel = sub && sub.no_lesson ? "Урока не было" : sub ? (sub.external ? "Внешняя замена" : (sub.teacher_name || "?") + " (замена)") : e.teacher_name;
+    // is_history_pin (2026-12-07) — не замена, а прошлый урок прежнего
+    // штатного учителя, закреплённый при смене учителя/предмета: подписываем
+    // просто его именем, без "(замена)".
+    const teacherLabel = sub && sub.no_lesson ? "Урока не было" : sub ? (sub.external ? "Внешняя замена" : (sub.teacher_name || "?") + (sub.is_history_pin ? "" : " (замена)")) : e.teacher_name;
     const meta = escapeHtml([time, teacherLabel].filter(Boolean).join(" · "));
     // Подмена предмета (2026-09-17) — заменяющий в эту дату ведёт другой
     // предмет, не тот, что стоит в расписании. effSubjectId/Name — тот,
